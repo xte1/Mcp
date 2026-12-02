@@ -86,14 +86,3 @@ ios/scripts/fetch_deps.sh
 tools/build_ios_restore.sh
 make ios-lib
 ios/scripts/package_ipa.sh
-```
-
-That produces `~/Desktop/Henge.ipa`, and `package_ipa.sh --trollstore` writes `Henge.tipa`.
-
-`make` builds the engine for the Mac, `build/hengevm`, and `make test` runs its tests.
-
-## Licence
-
-GPL-2.0-or-later. Henge compiles in usbmuxd (GPLv2 or GPLv3) and code from Husk (GPL-2.0-or-later), so the shipped binary is a combined GPL work. It cannot go on the App Store. See [docs/licensing.md](docs/licensing.md).
-
-macOS and the Mac's boot ROM are Apple's and aren't part of Henge. Henge downloads both from Apple when you install.
