@@ -3,6 +3,7 @@ import Foundation
 /// What this install was actually signed with: the entitlements in the project are only a
 /// request, and a signing certificate without them leaves them out.
 enum Entitlements {
+    static let jitAttachAllowed = has("get-task-allow")
     static let increasedMemory = has("com.apple.developer.kernel.increased-memory-limit")
     static let extendedAddressing = has("com.apple.developer.kernel.extended-virtual-addressing")
     /// What iOS allowed when the app opened, before the JIT region took its share.
