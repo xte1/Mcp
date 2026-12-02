@@ -39,6 +39,11 @@ struct SettingsView: View {
             Form {
                 Section("JIT") {
                     LabeledContent("Status", value: JITBootstrap.ready ? "On" : "Off")
+                    LabeledContent("JIT signing", value: Entitlements.jitAttachAllowed ? "Allowed" : "Missing")
+                    if !Entitlements.jitAttachAllowed {
+                        Text("This installation was signed without get-task-allow. Built-in JIT and StikDebug cannot attach to Henge. Reinstall using a sideloading method that preserves this entitlement, and enable Developer Mode.")
+                            .font(.footnote).foregroundStyle(.orange)
+                    }
                     Picker("Method", selection: $jit.method) {
                         ForEach(JITMethod.allCases) { Text($0.title).tag($0) }
                     }
