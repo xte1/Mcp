@@ -70,416 +70,299 @@ struct JITSetupFlow: View {
             VStack(spacing: 10) {
                 let builtIn = HengeBuiltInJIT.unavailableReason
                 way("Pair on this \(device)", symbol: "iphone.radiowaves.left.and.right",
-                    detail: builtIn ?? (!OnDevicePairing.isSupported ? "Needs iOS 27 or later."
-                        : jit.pairingSource == .onDevice ? "Paired on this \(device)."
-                        : "No computer needed. Pairs from Settings in a minute."),
-                    done: jit.pairingSource == .onDevice,
-                    enabled: builtIn == nil && OnDevicePairing.isSupported) { path.append(.pairOnDevice) }
-                way("Use a pairing file", symbol: "doc.badge.plus",
-                    detail: builtIn ?? (jit.pairingSource == .imported ? "Pairing file imported."
-                        : "Import a pairing file made on a computer."),
-                    done: jit.pairingSource == .imported,
-                    enabled: builtIn == nil) { path.append(.importFile) }
-                way("Use StikDebug", symbol: "ant",
-                    detail: JITBootstrap.isStikDebugInstalled ? "StikDebug is installed."
-                        : "Enable JIT through the StikDebug app.",
-                    done: jit.method == .stikDebug) { path.append(.stikDebug) }
-                way("Use TrollStore", symbol: "sparkles",
-                    detail: JITBootstrap.isTrollStoreInstalled ? "TrollStore is installed."
-                        : "For a Henge installed through TrollStore.",
-                    done: jit.method == .trollStore) { path.append(.trollStore) }
-                way("Use a jailbreak", symbol: "lock.open",
-                    detail: JITBootstrap.debuggedAtLaunch ? "JIT was already on when Henge opened."
-                        : JITBootstrap.isJailbroken ? "A jailbreak was found. Turn on Allow JIT in Apps."
-                        : "Dopamine can give every app JIT with one setting.",
-                    done: jit.method == .jailbreak || JITBootstrap.debuggedAtLaunch) { path.append(.jailbreak) }
-            }
-            if jit.hasPairing && HengeBuiltInJIT.isAvailable {
-                Button { path.append(.connect) } label: {
-                    Label("Continue with the current pairing", systemImage: "arrow.right")
-                        .font(.system(size: 14, weight: .semibold))
+                    detail: "iOS 27 or later · no computer") {
+                    path.append(.pairOnDevice)
                 }
-                .padding(.top, 4)
-            }
-        } actions: {
-            Button("Not now") { close() }
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Theme.textDim)
-        }
-    }
-
-    private func way(_ title: String, symbol: String, detail: String, done: Bool,
-                     enabled: Bool = true, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 34, height: 34)
-                    .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
-                    Text(detail).font(.system(size: 13)).foregroundStyle(Theme.textDim)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
+                .disabled(builtIn != nil || !OnDevicePairing.isSupported)
+                if let builtIn {
+                    Text(builtIn).font(.caption).foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 8)
-                Image(systemName: done ? "checkmark.circle.fill" : "chevron.right")
-                    .font(.system(size: done ? 18 : 13, weight: .semibold))
-                    .foregroundStyle(done ? .green : Theme.textDim.opacity(0.7))
+
+                way("Import a pairing file", symbol: "doc.badge.plus",
+                    detail: "Made on a Mac or another computer") {
+                    path.append(.importFile)
+                }
+
+                way("StikDebug", symbol: "ladybug",
+                    detail: "Connect to StikDebug on another device") {
+                    path.append(.stikDebug)
+                }
+
+                way("TrollStore", symbol: "shippingbox",
+                    detail: "Install with TrollStore or TrollStore Lite") {
+                    path.append(.trollStore)
+                }
+
+                way("Jailbreak", symbol: "hammer",
+                    detail: "Use a jailbreak that supports JIT") {
+                    path.append(.jailbreak)
+                }
             }
-            .padding(14)
-            .contentShape(Rectangle())
-            .hengeCard()
         }
-        .buttonStyle(CardButtonStyle())
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.5)
-    }
-
-    // MARK: Pair on this device
-
-    private var pairedOnDevice: Bool {
-        if case .paired = pairing.phase { return true }
-        return false
     }
 
     private var pairOnDevice: some View {
         page(symbol: "iphone.radiowaves.left.and.right", title: "Pair on this \(device)",
-             subtitle: "Henge pretends to be a computer on your Wi-Fi, and your \(device) pairs with it "
-                     + "the way it would with a Mac.") {
-            VStack(alignment: .leading, spacing: 14) {
-                point(1, "Turn on Wi-Fi, tap **Start pairing** below and allow Local Network access.",
-                      done: pairing.phase != .idle)
-                point(2, "Open **Settings › Privacy & Security › Developer Mode**, scroll down and tap "
-                       + "**Pair with \(OnDevicePairing.hostName)**.",
-                      done: pairing.isShowingPin || pairedOnDevice)
-                point(3, "Enter the code Henge shows. It also appears in a banner and a notification, "
-                       + "so you don't have to switch back.",
-                      done: pairedOnDevice)
-                point(4, "Come back to Henge.", done: pairedOnDevice)
-            }
-            .padding(16).hengeCard()
-            pairingStatus
-        } actions: {
-            switch pairing.phase {
-            case .idle, .failed:
-                Button { pairing.start() } label: {
-                    Label("Start pairing", systemImage: "dot.radiowaves.left.and.right")
+             subtitle: "Pair Henge with this iPhone so its built-in debugger can enable JIT.") {
+            VStack(spacing: 14) {
+                if pairing.isPairing {
+                    ProgressView("Pairing…")
+                        .frame(maxWidth: .infinity)
+                } else if pairing.isPaired {
+                    Label("This device is paired", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Label("Not paired yet", systemImage: "info.circle")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(PrimaryButtonStyle())
-            case .waiting, .pin:
-                Button("Cancel pairing", role: .cancel) { pairing.cancel() }
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.textDim)
-            case .paired:
+
+                Text("On iOS 27, pairing is completed in Settings. Henge will open the required system flow.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                Button {
+                    Task { await pairing.pair() }
+                } label: {
+                    Label("Pair with Henge", systemImage: "link")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(pairing.isPairing)
+
+                if let error = pairing.error {
+                    Text(error).font(.footnote).foregroundStyle(.red)
+                }
+
                 Button("Continue") { path.append(.connect) }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(.bordered)
+                    .frame(maxWidth: .infinity)
+                    .disabled(!pairing.isPaired)
             }
         }
     }
-
-    @ViewBuilder private var pairingStatus: some View {
-        switch pairing.phase {
-        case .idle:
-            EmptyView()
-        case .waiting:
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    ProgressView().tint(Theme.accent)
-                    Text("Waiting for your \(device)…").font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.text)
-                }
-                Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                }
-                .font(.system(size: 14, weight: .semibold))
-                if pairing.backgroundLimited {
-                    Text("This installation can only wait about 30 seconds in the background, "
-                       + "so go to Settings straight away.")
-                        .font(.system(size: 13)).foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16).hengeCard()
-        case .pin(let pin):
-            VStack(spacing: 8) {
-                Text("Enter this code on your \(device)").font(.system(size: 14))
-                    .foregroundStyle(Theme.textDim)
-                Text(pin).font(.system(size: 40, weight: .bold, design: .monospaced)).tracking(6)
-                    .foregroundStyle(Theme.text)
-                    .textSelection(.enabled)
-                    .accessibilityLabel("Pairing code \(pin.map(String.init).joined(separator: " "))")
-            }
-            .frame(maxWidth: .infinity)
-            .padding(18).hengeCard(high: true)
-        case .paired(let name):
-            outcome("Paired with \(name)", ok: true)
-        case .failed(let message):
-            outcome(message, ok: false)
-        }
-    }
-
-    // MARK: Import a pairing file
 
     private var importFile: some View {
-        page(symbol: "doc.badge.plus", title: "Use a pairing file",
-             subtitle: "A pairing file made on a computer lets Henge talk to this \(device) the same way.") {
-            VStack(alignment: .leading, spacing: 14) {
-                point(1, "On a computer, make this \(device)'s pairing file with the "
-                       + "[StikDebug pairing-file guide](https://github.com/StikDebug/StikDebug-Guide/blob/main/pairing_file.md).",
-                      done: jit.pairingSource == .imported)
-                point(2, "Save it to Files, or AirDrop it to this \(device).",
-                      done: jit.pairingSource == .imported)
-                point(3, "Tap **Choose pairing file** and pick it.", done: jit.pairingSource == .imported)
-            }
-            .padding(16).hengeCard()
-            Label("The pairing file stays in Henge's Documents folder and is only sent to Henge's own helper.",
-                  systemImage: "lock.fill")
-                .font(.system(size: 13)).foregroundStyle(Theme.textDim)
-            if let error = jit.error { outcome(error, ok: false) }
-        } actions: {
-            if jit.pairingSource == .imported {
-                Button("Continue") { path.append(.connect) }.buttonStyle(PrimaryButtonStyle())
-                Button("Choose another file") { importing = true }
-                    .font(.system(size: 15, weight: .medium))
-            } else {
-                Button { importing = true } label: { Label("Choose pairing file", systemImage: "folder") }
-                    .buttonStyle(PrimaryButtonStyle())
+        page(symbol: "doc.badge.plus", title: "Import pairing file",
+             subtitle: "Choose the Remote Pairing file exported from a Mac or another supported computer.") {
+            VStack(spacing: 14) {
+                Label(jit.hasPairing ? "Pairing file imported" : "No pairing file imported",
+                      systemImage: jit.hasPairing ? "checkmark.circle.fill" : "doc")
+                    .foregroundStyle(jit.hasPairing ? .green : .secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                Button {
+                    importing = true
+                } label: {
+                    Label("Choose pairing file", systemImage: "folder")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+
+                if let error = jit.error {
+                    Text(error).font(.footnote).foregroundStyle(.red)
+                }
+
+                Button("Continue") { path.append(.connect) }
+                    .buttonStyle(.bordered)
+                    .frame(maxWidth: .infinity)
+                    .disabled(!jit.hasPairing)
             }
         }
     }
 
-    // MARK: LocalDevVPN
+    // MARK: Connect
 
     private var connect: some View {
-        page(symbol: "network.badge.shield.half.filled", title: "Connect LocalDevVPN",
-             subtitle: "Henge's helper reaches this \(device)'s debugging service through a local VPN. "
-                     + "Nothing leaves your \(device).") {
+        page(symbol: "network", title: "Connect LocalDevVPN",
+             subtitle: "Keep LocalDevVPN connected while Henge enables JIT. The tunnel lets the built-in helper reach the paired device.") {
             VStack(alignment: .leading, spacing: 14) {
-                point(1, "Install [LocalDevVPN](\(LocalDevVPN.appStore.absoluteString)) from the App Store.",
-                      done: LocalDevVPN.isInstalled)
-                point(2, "Tap **Connect LocalDevVPN**. It switches the VPN on and comes straight back to Henge.")
-                point(3, "Leave it connected whenever you turn JIT on.")
+                Label("Connect to Wi-Fi first", systemImage: "wifi")
+                Label("Open LocalDevVPN and connect its tunnel", systemImage: "network")
+                Label("Temporarily disconnect other VPN profiles", systemImage: "arrow.left.arrow.right")
+
+                Text("Henge uses the LocalDevVPN endpoint configured by its JIT helper. Do not enter a random public VPN address.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                Button {
+                    jit.refreshPairingStatus()
+                    path.append(.enable)
+                } label: {
+                    Text("Continue to JIT")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
             }
-            .padding(16).hengeCard()
-        } actions: {
-            Button(LocalDevVPN.actionTitle) { LocalDevVPN.open() }
-                .buttonStyle(PrimaryButtonStyle())
-            Button("It's connected") { path.append(.enable) }
-                .font(.system(size: 15, weight: .medium))
         }
     }
 
     // MARK: Enable
 
-    private var attached: Bool { jit.attachGeneration > 0 || JITBootstrap.debuggedFlag }
-
     private var enable: some View {
-        page(symbol: "bolt.badge.checkmark", title: "Turn on JIT",
-             subtitle: "The first check downloads and mounts Apple's Developer Disk Image, "
-                     + "which can take a minute.") {
-            VStack(alignment: .leading, spacing: 14) {
-                point(1, "Tap **Check setup**. Henge checks LocalDevVPN and prepares the Developer Disk Image.",
-                      done: jit.prepared || attached)
-                point(2, "Tap **Enable JIT**. Henge's helper attaches and a Mac can start.", done: attached)
-            }
-            .padding(16).hengeCard()
-
-            if jit.busy {
-                HStack(spacing: 11) {
-                    ProgressView().tint(Theme.accent)
-                    Text(jit.status ?? "Working…").font(.system(size: 14)).foregroundStyle(Theme.text)
-                    Spacer(minLength: 0)
+        page(symbol: "bolt.circle.fill", title: "Enable JIT",
+             subtitle: "Make sure LocalDevVPN is connected and your pairing is still valid, then enable JIT.") {
+            VStack(spacing: 14) {
+                HStack {
+                    Text("Pairing")
+                    Spacer()
+                    Label(jit.hasPairing ? "Ready" : "Missing",
+                          systemImage: jit.hasPairing ? "checkmark.circle.fill" : "xmark.circle")
+                        .foregroundStyle(jit.hasPairing ? .green : .secondary)
                 }
-                .padding(16).hengeCard(high: true)
-            } else if attached {
-                outcome("JIT is on. a Mac can start.", ok: true)
-            } else if let error = jit.error {
-                VStack(alignment: .leading, spacing: 10) {
-                    outcome(error, ok: false)
-                    if jit.advice?.actions.contains(.pairAgain) == true {
-                        Button(OnDevicePairing.isSupported ? "Pair again" : "Import a new pairing file") {
-                            path = [OnDevicePairing.isSupported ? .pairOnDevice : .importFile]
-                        }
-                        .font(.system(size: 14, weight: .semibold))
-                    }
-                    if jit.advice?.actions.contains(.connectLocalDevVPN) == true {
-                        Button(LocalDevVPN.actionTitle) { LocalDevVPN.open() }
-                            .font(.system(size: 14, weight: .semibold))
+
+                HStack {
+                    Text("JIT signing")
+                    Spacer()
+                    Label(Entitlements.jitAttachAllowed ? "Available" : "Missing",
+                          systemImage: Entitlements.jitAttachAllowed ? "checkmark.circle.fill" : "exclamationmark.circle")
+                        .foregroundStyle(Entitlements.jitAttachAllowed ? .green : .orange)
+                }
+
+                if !Entitlements.jitAttachAllowed {
+                    Text("This installation does not have the get-task-allow entitlement. Reinstall using a signing method that preserves it.")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if let error = jit.error {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                Button {
+                    Task { await jit.enable() }
+                } label: {
+                    if jit.isEnabling {
+                        ProgressView().frame(maxWidth: .infinity)
+                    } else {
+                        Label("Enable JIT", systemImage: "bolt.fill")
+                            .frame(maxWidth: .infinity)
                     }
                 }
-            } else if let status = jit.status {
-                outcome(status, ok: true)
-            }
+                .buttonStyle(.borderedProminent)
+                .disabled(jit.isEnabling || !jit.hasPairing)
 
-            if !attached {
-                Button("Reset Developer Disk Image", role: .destructive) { jit.resetDDI() }
-                    .font(.system(size: 13, weight: .medium))
-                    .disabled(jit.busy)
-                    .padding(.top, 4)
-            }
-        } actions: {
-            if attached {
-                Button("Done") { close() }.buttonStyle(PrimaryButtonStyle())
-            } else if jit.prepared {
-                Button { jit.enableBuiltIn() } label: { Label("Enable JIT", systemImage: "bolt.fill") }
-                    .buttonStyle(PrimaryButtonStyle(enabled: !jit.busy))
-                    .disabled(jit.busy)
-            } else {
-                Button("Check setup") { jit.prepareBuiltIn() }
-                    .buttonStyle(PrimaryButtonStyle(enabled: !jit.busy))
-                    .disabled(jit.busy)
+                Button {
+                    jit.refreshPairingStatus()
+                } label: {
+                    Label("Check setup", systemImage: "arrow.clockwise")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
             }
         }
     }
 
-    // MARK: StikDebug
+    // MARK: Other methods
 
     private var stikDebug: some View {
-        page(symbol: "ant", title: "Use StikDebug",
-             subtitle: "StikDebug is a separate app that attaches to Henge. Henge sends it the JIT script "
-                     + "itself, so nothing needs configuring for Henge inside StikDebug.") {
-            VStack(alignment: .leading, spacing: 14) {
-                point(1, "Install [StikDebug](https://github.com/StikDebug/StikDebug/releases/latest).",
-                      done: JITBootstrap.isStikDebugInstalled)
-                point(2, "Import this \(device)'s pairing file into StikDebug.")
-                point(3, "Install and connect [LocalDevVPN](\(LocalDevVPN.appStore.absoluteString)).")
-                point(4, "Whenever you start a Mac, Henge opens StikDebug, which attaches and comes back.")
+        page(symbol: "ladybug", title: "StikDebug",
+             subtitle: "Use StikDebug on another device to attach a debugger to Henge.") {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("1. Install and open StikDebug on the other device.")
+                Text("2. Follow its instructions to pair with this device.")
+                Text("3. Select Henge as the target process and enable JIT.")
+                Text("4. Return to Henge and start your Mac.")
+                Text("The exact steps depend on the StikDebug version and iOS version.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-            .padding(16).hengeCard()
-        } actions: {
-            Button("Use StikDebug") {
-                jit.method = .stikDebug
-                HengeLog.log("ui", "JIT method set to StikDebug")
-                close()
-            }
-            .buttonStyle(PrimaryButtonStyle())
         }
     }
-
-    // MARK: TrollStore
 
     private var trollStore: some View {
-        page(symbol: "sparkles", title: "Use TrollStore",
-             subtitle: "TrollStore can enable JIT for apps it installed, with no pairing file, "
-                     + "VPN or computer.") {
-            VStack(alignment: .leading, spacing: 14) {
-                point(1, "Install Henge.ipa through TrollStore, on an iOS version TrollStore supports. It carries the "
-                       + "entitlements TrollStore keeps, so the same file works there and in a sideloader.",
-                      done: JITBootstrap.isInstalledWithTrollStore)
-                point(2, "In TrollStore's Settings, turn on URL Scheme. TrollStore ignores enable-jit requests without it.")
-                point(3, "Whenever a Mac starts, Henge asks TrollStore to enable JIT. TrollStore opens Henge, "
-                       + "attaches to it for a moment and lets go, which leaves it allowed to run code it wrote.")
+        page(symbol: "shippingbox", title: "TrollStore",
+             subtitle: "TrollStore can install apps with the entitlements needed for JIT on supported iOS versions.") {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Install Henge using a TrollStore-compatible package and confirm that the installed app retains get-task-allow.")
+                Text("TrollStore availability depends on the exact iOS version and device. TrollStore Lite may require a jailbreak.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-            .padding(16).hengeCard()
-            if !JITBootstrap.isTrollStoreInstalled {
-                Label("TrollStore was not found on this \(device). It installs on iOS 14.0 to 17.0.", systemImage: "info.circle")
-                    .font(.system(size: 13)).foregroundStyle(Theme.textDim)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        } actions: {
-            Button("Use TrollStore") {
-                jit.method = .trollStore
-                HengeLog.log("ui", "JIT method set to TrollStore")
-                close()
-            }
-            .buttonStyle(PrimaryButtonStyle())
         }
     }
-
-    // MARK: Jailbreak
 
     private var jailbreak: some View {
-        page(symbol: "lock.open", title: "Use a jailbreak",
-             subtitle: "On a device jailbroken with Dopamine, JIT is a setting: the jailbreak marks every app as "
-                     + "debugged when it opens, and a debugged app may run code it wrote. Henge needs nothing else.") {
-            VStack(alignment: .leading, spacing: 14) {
-                point(1, "Open Dopamine and go to its Settings.", done: JITBootstrap.isJailbroken)
-                point(2, "Turn on Allow JIT in Apps.")
-                point(3, "Close Henge completely and open it again. The setting applies to apps as they start.",
-                      done: JITBootstrap.debuggedAtLaunch)
+        page(symbol: "hammer", title: "Jailbreak",
+             subtitle: "A compatible jailbreak may provide another way to enable JIT.") {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Use only a jailbreak that supports your exact device and iOS version.")
+                Text("Follow the jailbreak project's own instructions to enable JIT for Henge.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-            .padding(16).hengeCard()
-            if JITBootstrap.debuggedAtLaunch {
-                Label("Henge was marked as debugged when it opened, so JIT is on.", systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 13)).foregroundStyle(.green)
-            } else if !JITBootstrap.isJailbroken {
-                Label("No jailbreak was found on this \(device).", systemImage: "info.circle")
-                    .font(.system(size: 13)).foregroundStyle(Theme.textDim)
-            }
-        } actions: {
-            Button("Use the jailbreak") {
-                jit.method = .jailbreak
-                HengeLog.log("ui", "JIT method set to jailbreak")
-                close()
-            }
-            .buttonStyle(PrimaryButtonStyle())
         }
     }
 
-    // MARK: Pieces
+    // MARK: Components
 
-    private func page<Content: View, Actions: View>(
-        symbol: String, title: String, subtitle: String,
-        @ViewBuilder content: () -> Content,
-        @ViewBuilder actions: () -> Actions) -> some View {
-        ZStack {
-            Theme.backdrop
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Image(systemName: symbol)
-                        .font(.system(size: 26, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 56, height: 56)
-                        .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    Text(title).font(.system(size: 28, weight: .semibold)).foregroundStyle(Theme.text)
-                    Text(subtitle).font(.system(size: 15)).foregroundStyle(Theme.textDim)
-                        .fixedSize(horizontal: false, vertical: true)
-                    content()
+    private func page<Content: View>(
+        symbol: String,
+        title: String,
+        subtitle: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Image(systemName: symbol)
+                    .font(.system(size: 42, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, 24)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title)
+                        .font(.largeTitle.bold())
+                    Text(subtitle)
+                        .font(.body)
+                        .foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 22).padding(.top, 8).padding(.bottom, 24)
+
+                content()
             }
+            .padding(20)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 12) { actions() }
-                .padding(.horizontal, 22).padding(.top, 10).padding(.bottom, 16)
-                .background(Theme.backdrop)
-        }
+        .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Close") { close() }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Close", action: close)
             }
         }
     }
 
-    private func point(_ number: Int, _ text: String, done: Bool = false) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                Circle().fill(done ? Color.green.opacity(0.18) : Theme.accentSoft)
-                if done {
-                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.green)
-                } else {
-                    Text("\(number)").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.accent)
+    private func way(
+        _ title: String,
+        symbol: String,
+        detail: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol)
+                    .font(.title2)
+                    .frame(width: 34)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.headline)
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
                 }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.bold())
+                    .foregroundStyle(.tertiary)
             }
-            .frame(width: 26, height: 26)
-            Text(.init(text))
-                .font(.system(size: 15))
-                .foregroundStyle(Theme.text)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+            .padding(14)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(RoundedRectangle(cornerRadius: 14))
         }
-    }
-
-    private func outcome(_ text: String, ok: Bool) -> some View {
-        Label(text, systemImage: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-            .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(ok ? .green : .red)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14).hengeCard()
+        .buttonStyle(.plain)
     }
 }
